@@ -20,7 +20,7 @@ export const serveFile = async (
             return next(new AppError("File not found.", 404));
         }
 
-        // For S3 files, redirect to the S3 URL
+        // Stored files: redirect to their public storage URL
         if (file.location) {
             return res.redirect(file.location);
         }

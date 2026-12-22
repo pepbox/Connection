@@ -12,7 +12,7 @@ import TeamService from '../../teams/services/team.service';
 import { SessionStatus } from '../../session/types/enums';
 import FileService from '../../files/services/fileService';
 import { FileModel } from '../../files/models/File';
-import { deleteFromS3 } from '../../../services/fileUpload';
+import { deleteFromStorage } from '../../../services/fileUpload';
 import { SessionEmitters } from '../../../services/socket/sessionEmitters';
 import { Events } from '../../../services/socket/enums/Events';
 
@@ -541,14 +541,14 @@ export const removePlayer = async (
             return next(new AppError("Player not found in this session.", 404));
         }
 
-        // 1. Delete profile photo from S3 and File collection
+        // 1. Delete profile photo from storage and File collection
         if (player.profilePhoto) {
             const fileDoc = await FileModel.findById(player.profilePhoto);
             if (fileDoc && fileDoc.fileName) {
                 try {
-                    await deleteFromS3(fileDoc.fileName);
-                } catch (s3Error) {
-                    console.error(`S3 deletion failed for file ${fileDoc.fileName}:`, s3Error);
+                    await deleteFromStorage(fileDoc.fileName);
+                } catch (storageError) {
+                    console.error(`Storage deletion failed for file ${fileDoc.fileName}:`, storageError);
                 }
             }
             await FileModel.findByIdAndDelete(player.profilePhoto);

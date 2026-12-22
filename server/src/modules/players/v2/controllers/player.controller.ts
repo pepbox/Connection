@@ -10,7 +10,7 @@ import FileService from "../../../files/services/fileService";
 import { FileModel } from "../../../files/models/File";
 import { SessionEmitters } from "../../../../services/socket/sessionEmitters";
 import { Events } from "../../../../services/socket/enums/Events";
-import { deleteFromS3 } from "../../../../services/fileUpload";
+import { deleteFromStorage } from "../../../../services/fileUpload";
 
 const fileService = new FileService();
 
@@ -438,8 +438,8 @@ export const submitConnectionSelfie = async (
     }
 
     if (!connectionId || !currentUserId || !sessionId) {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on validation error:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on validation error:", e)
       );
       return next(
         new AppError(
@@ -451,8 +451,8 @@ export const submitConnectionSelfie = async (
 
     const connection = await Connection.findById(connectionId);
     if (!connection) {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on missing connection:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on missing connection:", e)
       );
       return next(new AppError("Connection not found", 404));
     }
@@ -463,15 +463,15 @@ export const submitConnectionSelfie = async (
       connection.playerB.toString() === currentUserId.toString();
 
     if (!isPlayerA && !isPlayerB) {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on auth error:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on auth error:", e)
       );
       return next(new AppError("You are not part of this connection", 403));
     }
 
     if (connection.status !== "connected") {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on status error:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on status error:", e)
       );
       return next(
         new AppError(
@@ -526,9 +526,9 @@ export const submitConnectionSelfie = async (
   } catch (error) {
     if (req.file?.key) {
       try {
-        await deleteFromS3(req.file.key);
+        await deleteFromStorage(req.file.key);
       } catch (deleteErr) {
-        console.error("Failed to delete orphaned S3 selfie file:", deleteErr);
+        console.error("Failed to delete orphaned selfie file:", deleteErr);
       }
     }
     console.error("Error uploading connection selfie:", error);

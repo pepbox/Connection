@@ -14,7 +14,7 @@ import Admin from "../../../admin/models/admin.model";
 import { setCookieOptions } from "../../../../utils/cookieOptions";
 import { SessionEmitters } from "../../../../services/socket/sessionEmitters";
 import { Events } from "../../../../services/socket/enums/Events";
-import { deleteFromS3 } from "../../../../services/fileUpload";
+import { deleteFromStorage } from "../../../../services/fileUpload";
 import SessionService from "../../../session/services/session.service";
 import FileService from "../../../files/services/fileService";
 import { FileModel } from "../../../files/models/File";
@@ -38,8 +38,8 @@ export const onboardPlayer = async (
     }
 
     if (!name || !session) {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on missing name/session:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on missing name/session:", e)
       );
       res.status(StatusCodes.BAD_REQUEST).json({
         success: false,
@@ -50,15 +50,15 @@ export const onboardPlayer = async (
 
     const sessionDoc = await SessionService.fetchSessionById(session);
     if (!sessionDoc) {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on missing session:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on missing session:", e)
       );
       return next(new AppError("Session not found.", 404));
     }
 
     if (sessionDoc.status === SessionStatus.ENDED) {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on ended session:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on ended session:", e)
       );
       return next(
         new AppError("Session has ended. Player cannot be onboarded.", 403)

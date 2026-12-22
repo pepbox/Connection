@@ -13,13 +13,9 @@ import { Player } from "../../players/models/player.model";
 import { Connection } from "../../players/models/connection.model";
 import TeamService from "../../teams/services/team.service";
 import FileService from "../../files/services/fileService";
-import { deleteFromS3 } from "../../../services/fileUpload";
+import { deleteFromStorage, downloadFile } from "../../../services/fileUpload";
 import archiver from "archiver";
-import { GetObjectCommand } from "@aws-sdk/client-s3";
-import { s3Client } from "../../../services/fileUpload/s3Client";
-import { s3Config } from "../../../services/fileUpload/config";
 import { FileModel } from "../../files/models/File";
-import { Readable } from "stream";
 
 const sessionService = new SessionService();
 const adminService = new AdminServices();
@@ -325,26 +321,15 @@ export const downloadSessionSelfies = async (
     // Pipe archive to response
     archive.pipe(res);
 
-    // Stream each file from S3 into the archive
+    // Add each stored file to the archive
     for (const { file, zipFileName } of itemsToDownload) {
       try {
         if (!file) continue;
 
-        // Extract S3 key from the file location
-        const s3Key = file.fileName;
-
-        // Get the file from S3 as a stream
-        const getObjectCommand = new GetObjectCommand({
-          Bucket: s3Config.bucket,
-          Key: s3Key,
-        });
-
-        const s3Response = await s3Client.send(getObjectCommand);
-
-        if (s3Response.Body && s3Response.Body instanceof Readable) {
-          // Add file to archive
-          archive.append(s3Response.Body as Readable, { name: zipFileName });
-        }
+        // file.fileName is the object key in the storage bucket.
+        // Downloaded whole (selfies are small) so a missing file throws here and is skipped.
+        const contents = await downloadFile(file.fileName);
+        archive.append(contents, { name: zipFileName });
       } catch (fileError) {
         console.error(`Error processing file for download:`, fileError);
         // Continue with other files even if one fails
@@ -374,16 +359,16 @@ export const uploadSessionLogo = async (
     }
 
     if (!sessionId) {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on validation error:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on validation error:", e)
       );
       return next(new AppError("Session ID is required", 400));
     }
 
     const session = await sessionService.fetchSessionById(sessionId);
     if (!session) {
-      void deleteFromS3(req.file.key!).catch((e) =>
-        console.error("S3 cleanup failed on missing session:", e)
+      void deleteFromStorage(req.file.key!).catch((e) =>
+        console.error("Storage cleanup failed on missing session:", e)
       );
       return next(new AppError("Session not found", 404));
     }
@@ -418,9 +403,9 @@ export const uploadSessionLogo = async (
   } catch (error) {
     if (req.file?.key) {
       try {
-        await deleteFromS3(req.file.key);
+        await deleteFromStorage(req.file.key);
       } catch (deleteErr) {
-        console.error("Failed to delete orphaned S3 logo file:", deleteErr);
+        console.error("Failed to delete orphaned logo file:", deleteErr);
       }
     }
     console.error("Error uploading session logo:", error);
